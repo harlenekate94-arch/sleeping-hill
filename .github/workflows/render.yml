@@ -32,7 +32,7 @@ jobs:
           else
             START=0; END=59; EXTRA=""
           fi
-          npx remotion render src/index.ts Final part-${{ matrix.part }}.mp4 --props=projects/sleeping-hill/final.json --frames=$START-$END --gl=swiftshader --concurrency=1 --timeout=180000 $EXTRA
+          npx remotion render src/index.ts Final part-${{ matrix.part }}.mp4 --props=projects/sleeping-hill/final.json --frames=$START-$END --gl=swangle --concurrency=1 --timeout=180000 $EXTRA
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.mode == 'full' && format('part-{0}', matrix.part) || 'test-clip' }}

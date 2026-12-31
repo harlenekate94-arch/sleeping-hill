@@ -1,0 +1,60 @@
+name: Render shadows
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = 2-second sample, full = whole video"
+        type: choice
+        options: [test, full]
+        default: test
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.mode == 'full' && '[0,1,2,3,4,5,6,7,8,9]' || '[0]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: unzip -q shadows.zip
+      - run: npm ci
+      - run: npx remotion browser ensure
+      - name: Render part
+        run: |
+          if [ "${{ inputs.mode }}" = "full" ]; then
+            START=$(( ${{ matrix.part }} * 370 )); END=$(( START + 369 ))
+            if [ $END -gt 3691 ]; then END=3691; fi
+            EXTRA="--muted"
+          else
+            START=0; END=59; EXTRA=""
+          fi
+          npx remotion render src/index.ts Final part-${{ matrix.part }}.mp4 --props=projects/shadows/final.json --frames=$START-$END --gl=swangle --concurrency=1 --timeout=180000 $EXTRA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.mode == 'full' && format('part-{0}', matrix.part) || 'test-clip' }}
+          path: part-${{ matrix.part }}.mp4
+          retention-days: 3
+  join:
+    needs: render
+    if: inputs.mode == 'full'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q shadows.zip public/audio/shadows-mix.wav
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+      - name: Join parts and add sound
+        run: |
+          for i in 0 1 2 3 4 5 6 7 8 9; do echo "file 'part-$i.mp4'"; done > list.txt
+          ffmpeg -f concat -safe 0 -i list.txt -i public/audio/shadows-mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k shadows.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shadows-final
+          path: shadows.mp4
+          retention-days: 7

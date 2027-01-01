@@ -1,0 +1,33 @@
+name: Render sunset
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: 0, frames: "813-881" }
+          - { part: 1, frames: "2754-2885" }
+          - { part: 2, frames: "2886-3018" }
+          - { part: 3, frames: "3019-3151" }
+          - { part: 4, frames: "3152-3284" }
+          - { part: 5, frames: "3285-3417" }
+          - { part: 6, frames: "3581-3691" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: unzip -q sunset.zip
+      - run: npm ci
+      - run: npx remotion browser ensure
+      - name: Render scene
+        run: npx remotion render src/index.ts Final sunset-${{ matrix.part }}.mp4 --props=projects/shadows/final.json --frames=${{ matrix.frames }} --gl=swangle --concurrency=1 --timeout=180000 --muted --crf=18
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sunset-${{ matrix.part }}
+          path: sunset-${{ matrix.part }}.mp4
+          retention-days: 7
